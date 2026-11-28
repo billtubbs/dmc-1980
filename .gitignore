@@ -1,2 +1,4 @@
 publications
 images/*.png
+
+*.pyc
