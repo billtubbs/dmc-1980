@@ -11,7 +11,7 @@ authors = [
     {name = "Bill Tubbs"}
 ]
 dependencies = [
-    "casadi>=3.7",
+    "casadi>=3.8",
     "numpy>=2.2",
 ]
 
@@ -21,16 +21,17 @@ examples = [
     "casadi-models @ git+https://github.com/billtubbs/casadi-models.git",
     "matplotlib",
     "pandas",
-    "scipy",
 ]
 dev = [
+    "casadi-models @ git+https://github.com/billtubbs/casadi-models.git",
     "pytest",
     "ipykernel",
+    "scipy",
 ]
 
 [tool.setuptools]
 package-dir = {"" = "src"}
-py-modules = ["dmc1980"]
+py-modules = ["dmc1980", "dynamic_systems", "plot_utils"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

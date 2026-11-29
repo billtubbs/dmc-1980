@@ -241,7 +241,10 @@ def make_prediction_function(h, Hp, Hc):
     Y_hat = dynamic_matrix(h, Hp, Hc) @ dU + f
     p_names, p_symbols = _symbolic_args(h=h)
     return cas.Function(
-        "predict", [dU, f] + p_symbols, [Y_hat], ["dU", "f"] + p_names,
+        "predict",
+        [dU, f] + p_symbols,
+        [Y_hat],
+        ["dU", "f"] + p_names,
         ["Y_hat"],
     )
 

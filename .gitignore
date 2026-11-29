@@ -1,5 +1,6 @@
 publications
 images/*.png
+plots/*.png
 
 *.pyc
 *.egg-info/
