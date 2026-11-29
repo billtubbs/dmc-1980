@@ -2,7 +2,9 @@
 
 Constructs the DMC prediction equations and the least-squares cost function
 with move suppression as CasADi functions, for a single-input, single-output
-process described by a truncated step-response model.
+process described by a truncated step-response model. Optionally, one
+measured disturbance (feedforward) input d can be included, with its own
+step-response coefficients h_d(i) (the b_i of eq. 3 in the paper).
 
 The free response f can be calculated in two equivalent ways:
 
@@ -24,6 +26,15 @@ Notation follows DMC-equations.ipynb:
     dU                    future input moves [du(k), ..., du(k+Hc-1)]
     du_past               past input moves [du(k-N+1), ..., du(k-1)]
                           (oldest first, as in the notebook)
+    h_d(i), i = 1, ..., Nd
+                          step-response coefficients of the measured
+                          disturbance (optional), h_d(0) = 0. In the code,
+                          hd[0] is h_d(1).
+    dd_past               measured disturbance changes
+                          [dd(k-Nd+1), ..., dd(k)] (oldest first). dd(k) =
+                          d(k) - d(k-1) is known at time k, so it is
+                          included. Future disturbance changes are assumed
+                          to be zero.
     f                     free response [f(k+1), ..., f(k+Hp)]
     Y_hat = G @ dU + f    predicted outputs [y(k+1|k), ..., y(k+Hp|k)]
     J = (Y_sp - Y_hat)' (Y_sp - Y_hat) + dU' Lambda dU
@@ -78,6 +89,23 @@ def past_inputs_matrix(h, Hp):
     return P
 
 
+def past_disturbance_matrix(hd, Hp):
+    """Matrix of measured-disturbance coefficients P_d (Hp x Nd).
+
+    Row j, column for dd(k-i) contains h_d(j + i) - h_d(i), for
+    i = Nd-1, ..., 0, with h_d(0) = 0. Columns are ordered oldest first:
+    dd(k-Nd+1), ..., dd(k). Unlike P, it includes the current change dd(k),
+    which is measured at time k.
+    """
+    Nd = len(hd)
+    Pd = np.zeros((Hp, Nd))
+    for j in range(1, Hp + 1):
+        for c in range(Nd):
+            i = Nd - 1 - c
+            Pd[j - 1, c] = step_coeff(hd, j + i) - step_coeff(hd, i)
+    return Pd
+
+
 def move_suppression_weights(G, m):
     """Move-suppression weights lambda_j = (m - 1) [G'G]_jj.
 
@@ -87,14 +115,17 @@ def move_suppression_weights(G, m):
     return (m - 1.0) * np.diag(G.T @ G)
 
 
-def make_free_response_function(h, Hp):
+def make_free_response_function(h, Hp, hd=None):
     """CasADi function for the free response in standard form.
 
-    free_response(y_k, du_past) -> f
+    free_response(y_k, du_past) -> f, or with a measured disturbance (hd
+    given), free_response(y_k, du_past, dd_past) -> f
 
     Inputs:
         y_k      (1 x 1) current output measurement
         du_past  ((N-1) x 1) past input moves, oldest first
+        dd_past  (Nd x 1) measured disturbance changes, oldest first,
+                 ending with dd(k) (only if hd is given)
     Outputs:
         f        (Hp x 1) free response
     """
@@ -103,8 +134,19 @@ def make_free_response_function(h, Hp):
     y_k = cas.SX.sym("y_k")
     du_past = cas.SX.sym("du_past", N - 1)
     f = y_k * cas.DM.ones(Hp) + P @ du_past
+    if hd is None:
+        return cas.Function(
+            "free_response", [y_k, du_past], [f], ["y_k", "du_past"], ["f"]
+        )
+    Pd = cas.DM(past_disturbance_matrix(hd, Hp))
+    dd_past = cas.SX.sym("dd_past", len(hd))
+    f = f + Pd @ dd_past
     return cas.Function(
-        "free_response", [y_k, du_past], [f], ["y_k", "du_past"], ["f"]
+        "free_response",
+        [y_k, du_past, dd_past],
+        [f],
+        ["y_k", "du_past", "dd_past"],
+        ["f"],
     )
 
 
@@ -167,13 +209,15 @@ class RecursivePredictor:
     Implements the procedure described in Cutler and Ramaker (1980, p. 5).
     The stored vector Y holds the predicted outputs at times k, k+1, ...,
     k+L-1 based on the input moves made up to time k-1, where
-    L = max(Hp + 1, N) so that the response to past moves has settled by the
-    end of the vector. At each time step:
+    L = max(Hp + 1, N, Nd + 1) so that the responses to past changes have
+    settled by the end of the vector. At each time step:
 
-    1. correct(y_k): the difference between the measurement y(k) and its
-       prediction Y[0] is added to all the elements of Y (feedback for
-       unmeasured disturbances and model errors), and the free response
-       f = Y[1:Hp+1] is returned.
+    1. correct(y_k, dd_k): the difference between the measurement y(k)
+       and its prediction Y[0] is added to all the elements of Y (feedback
+       for unmeasured disturbances and model errors). If a measured
+       disturbance is included (hd given), the effect of its change dd(k),
+       h_d(j) dd(k) on y(k+j), is then added (feedforward). The free
+       response f = Y[1:Hp+1] is returned.
     2. update(du_k): the effect of the input move made, du(k), is added and
        the vector is shifted forward one interval. The last element is
        repeated, which is equivalent to assuming h(i) = h(N) for i > N.
@@ -187,17 +231,35 @@ class RecursivePredictor:
     form (make_free_response_function).
     """
 
-    def __init__(self, h, Hp, y0=0.0):
+    def __init__(self, h, Hp, y0=0.0, hd=None):
         self.h = np.asarray(h, dtype=float)
         self.Hp = Hp
-        self.L = max(Hp + 1, len(h))
+        self.hd = None if hd is None else np.asarray(hd, dtype=float)
+        Nd = 0 if hd is None else len(self.hd)
+        # Nd + 1, since dd(k) acts from time k, one interval before du(k)
+        self.L = max(Hp + 1, len(h), Nd + 1)
         # Step-response coefficients h(1), ..., h(L)
-        self.S = np.array([step_coeff(self.h, j) for j in range(1, self.L + 1)])
+        self.S = np.array(
+            [step_coeff(self.h, j) for j in range(1, self.L + 1)]
+        )
+        # Disturbance coefficients h_d(0), ..., h_d(L-1), aligned with the
+        # stored predictions at times k, ..., k+L-1
+        if self.hd is not None:
+            self.Sd = np.array([step_coeff(self.hd, j) for j in range(self.L)])
         self.Y = np.full(self.L, float(y0))
 
-    def correct(self, y_k):
-        """Correct the stored predictions with y(k) and return f."""
+    def correct(self, y_k, dd_k=None):
+        """Correct the stored predictions with y(k), add the effect of the
+        measured disturbance change dd(k) (if hd was given), and return f.
+        """
         self.Y = self.Y + (y_k - self.Y[0])
+        if self.hd is None:
+            if dd_k is not None:
+                raise ValueError("dd_k given but no hd coefficients")
+        else:
+            if dd_k is None:
+                raise ValueError("dd_k is required when hd is given")
+            self.Y = self.Y + self.Sd * dd_k
         return self.Y[1 : self.Hp + 1].copy()
 
     def update(self, du_k):

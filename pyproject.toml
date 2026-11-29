@@ -1,0 +1,43 @@
+[build-system]
+requires = ["setuptools>=61.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "dmc1980"
+version = "0.1.0"
+description = "Dynamic Matrix Control (DMC) after Cutler and Ramaker (1980)"
+requires-python = ">=3.10"
+authors = [
+    {name = "Bill Tubbs"}
+]
+dependencies = [
+    "casadi>=3.7",
+    "numpy>=2.2",
+]
+
+[project.optional-dependencies]
+# Needed to run the example notebooks
+examples = [
+    "casadi-models @ git+https://github.com/billtubbs/casadi-models.git",
+    "matplotlib",
+    "pandas",
+]
+dev = [
+    "pytest",
+    "ipykernel",
+]
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+py-modules = ["dmc1980"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-v --tb=short"
+
+[tool.ruff]
+line-length = 79
+
+[tool.ruff.format]
+quote-style = "double"
+docstring-code-format = true

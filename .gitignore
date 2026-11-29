@@ -2,3 +2,5 @@ publications
 images/*.png
 
 *.pyc
+*.egg-info/
+__pycache__/
