@@ -9,7 +9,9 @@ def make_io_plots(sim_results, plant_data, title=None):
     Args:
         sim_results (pd.DataFrame): Results at the samples, indexed by
             time, with columns r (setpoint), y (output), u (manipulated
-            input) and d (disturbance input).
+            input) and d (disturbance input), and optionally y_m
+            (measured output, with noise), which is plotted instead of y
+            at the samples.
         plant_data (pd.DataFrame): Plant simulation data at every time step
             between the samples, indexed by time, with column y.
         title (str, optional): Added to the title of the outputs plot.
@@ -23,7 +25,11 @@ def make_io_plots(sim_results, plant_data, title=None):
 
     ax = axes[0]
     ax.plot(plant_data.index, plant_data["y"], color="C0", label="$y(t)$")
-    ax.plot(t, sim_results["y"], ".", color="C0", label="$y(k)$")
+    if "y_m" in sim_results:
+        # Measured output, with noise
+        ax.plot(t, sim_results["y_m"], ".", color="C0", label="$y_m(k)$")
+    else:
+        ax.plot(t, sim_results["y"], ".", color="C0", label="$y(k)$")
     ax.step(
         t, sim_results["r"], ":", where="post", color="C0", label="$y_{sp}(k)$"
     )
