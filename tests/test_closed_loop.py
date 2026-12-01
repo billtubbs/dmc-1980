@@ -5,12 +5,12 @@ import casadi as cas
 import numpy as np
 import pytest
 from cas_models.control_conversion import to_control
+from globpc import GlobPC, SubController
 
 import furnace
 from closed_loop import simulate_closed_loop_dmc, simulate_closed_loop_globpc
 from dmc1980 import dynamic_matrix, move_suppression_weights
 from dynamic_systems import DynamicSystemDT
-from globpc import GlobPC, SubController
 
 cas.GlobalOptions.setNumpyMode(1)
 

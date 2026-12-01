@@ -40,7 +40,10 @@ def test_matrices(coeffs):
     G = dynamic_matrix(h, Hp, Hc)
     assert isinstance(G, cas.DM) and G.shape == (Hp, Hc)
     G_ref = np.array(
-        [[h_of(h, j - l + 1) for l in range(1, Hc + 1)] for j in range(1, Hp + 1)]
+        [
+            [h_of(h, j - l + 1) for l in range(1, Hc + 1)]
+            for j in range(1, Hp + 1)
+        ]
     )
     assert np.array_equal(G.full(), G_ref)
 
@@ -58,7 +61,9 @@ def test_matrices(coeffs):
     Pd = past_disturbance_matrix(hd, Hp)
     assert Pd.shape == (Hp, Nd)
     # Last column is for dd(k): h_d(j)
-    assert np.array_equal(Pd.full()[:, -1], [h_of(hd, j) for j in range(1, Hp + 1)])
+    assert np.array_equal(
+        Pd.full()[:, -1], [h_of(hd, j) for j in range(1, Hp + 1)]
+    )
 
     lam = move_suppression_weights(G, M)
     assert lam.shape == (Hc, 1)

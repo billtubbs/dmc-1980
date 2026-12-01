@@ -8,7 +8,7 @@ with its own step-response coefficients h_d(i) (the b_i of eq. 3 in the
 paper).
 
 Numeric or symbolic coefficients and tuning: the step-response
-coefficients h, hd and the move-suppression factor m can be numbers (lists,
+coefficients h, hd and the move-suppressixon factor m can be numbers (lists,
 NumPy arrays, cas.DM) or CasADi symbols (e.g. m = cas.SX.sym("m"),
 h = cas.SX.sym("h", N)). The matrix functions (dynamic_matrix, ...) then
 return cas.DM or symbolic expressions, and the make_..._function functions

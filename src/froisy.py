@@ -25,42 +25,46 @@ DELAY = 10  # dead time of the second lag, in samples
 T1, T2 = 15.0, 10.0  # time constants of the two lags
 
 
-def plant_model(k1=1.0, k2=1.0, Ts=TS, delay=DELAY):
+def plant_model(k1=1.0, k2=1.0, T1=T1, T2=T2, Ts=TS, delay=DELAY):
     """Discrete-time model of the plant, outputs [y1, y2].
 
-    The two lags are sampled together (zero-order hold on u), then y2 is
-    delayed by ``delay`` samples. The states are [y1, x2, z1, ...,
-    z_delay], where x2 is the output of the second lag before the dead
-    time and z the delayed values, so y2(k) = x2(k - delay).
+    The two lags are connected in series in continuous time, with x2 the
+    output of the second lag before the dead time, then sampled together
+    with a zero-order hold on u. Sampling each lag on its own and
+    multiplying the results would assume that y1, the input to the second
+    lag, is held constant between samples, which it isn't.
+
+    In continuous time, the series connection is
+
+        d [y1] = [-1/T1    0   ] [y1] + [k1/T1] u
+        - [x2]   [k2/T2  -1/T2 ] [x2]   [  0  ]
+        dt
+
+    with outputs y1 and x2 (C = I, D = 0). The realization python-control
+    builds from the transfer functions has states scaled from these, e.g.
+    T1 y1 / k1. The dead time is added after sampling, as z^-delay on x2,
+    so y2(k) = x2(k - delay). The model has 2 + delay states.
 
     Args:
         k1, k2 (float): Gains of the first and second lags (1 in the
             paper; other values give a plant-model mismatch).
+        T1, T2 (float): Time constants of the first and second lags.
         Ts (float): Sample time.
         delay (int): Dead time in samples.
 
     Returns:
         control.StateSpace: One input (u), two outputs (y1, y2).
     """
-    lags = control.ss(
-        [[-1 / T1, 0.0], [k2 / T2, -1 / T2]],
-        [[k1 / T1], [0.0]],
-        np.eye(2),
-        np.zeros((2, 1)),
-    )
+    G1 = control.tf([k1], [T1, 1], inputs="u", outputs="y1")
+    G2 = control.tf([k2], [T2, 1], inputs="y1", outputs="x2")
+    lags = control.interconnect([G1, G2], inputs="u", outputs=["y1", "x2"])
     lags_d = control.c2d(lags, Ts, "zoh")
-    n = 2 + delay
-    A = np.zeros((n, n))
-    A[:2, :2] = lags_d.A
-    A[2, 1] = 1.0  # z1(k+1) = x2(k)
-    for i in range(3, n):
-        A[i, i - 1] = 1.0
-    B = np.zeros((n, 1))
-    B[:2] = lags_d.B
-    C = np.zeros((2, n))
-    C[0, 0] = 1.0
-    C[1, -1] = 1.0
-    return control.ss(A, B, C, np.zeros((2, 1)), dt=Ts)
+
+    # Dead time on the second output only: diag(1, z^-delay)
+    z = control.tf([1, 0], [1], Ts)
+    no_delay = control.ss([], [], [], 1.0, dt=Ts)
+    delays = control.append(no_delay, control.ss(z**-delay))
+    return delays * lags_d
 
 
 def simulate(
@@ -94,6 +98,7 @@ def simulate(
     """
     A, B, C = plant.A, plant.B, plant.C
     x = np.zeros(A.shape[0])
+    ctrl.reset()
     rows = []
     measured = list(measured)
     for k in range(nT):
