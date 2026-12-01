@@ -31,7 +31,7 @@ dev = [
 
 [tool.setuptools]
 package-dir = {"" = "src"}
-py-modules = ["dmc1980", "dynamic_systems", "plot_utils"]
+py-modules = ["closed_loop", "dmc1980", "dynamic_systems", "froisy", "furnace", "plot_utils"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -122,3 +122,62 @@ def make_io_plots_fig5(results, plant_data, title, intervals_per_tick=None):
     ax.set_title("Inputs")
 
     return fig, axes
+
+
+def make_comparison_plots(results, plant_data, title=None):
+    """Output and inputs of closed-loop simulations with different
+    controllers, on the same axes.
+
+    Each controller has its own colour. The plant output between the
+    samples is a line and the output at the samples (measured, if there
+    is noise) is dots, in the same colour. The setpoint, the same for all
+    the simulations, is a dotted black line.
+
+    Args:
+        results (dict): Results at the samples for each controller, as
+            returned by the closed-loop simulation functions, keyed by a
+            label.
+        plant_data (dict): Plant data at every time step, with the same
+            keys.
+        title (str, optional): Added to the title of the outputs plot.
+
+    Returns:
+        fig, axes
+    """
+    first = next(iter(results.values()))
+    t = first.index
+
+    fig, axes = plt.subplots(3, 1, sharex=True, figsize=(7, 5.5))
+
+    ax = axes[0]
+    for i, (label, res) in enumerate(results.items()):
+        color = f"C{i}"
+        data = plant_data[label]
+        ax.plot(data.index, data["y"], color=color, alpha=0.8, label=label)
+        y_k = res["y_m"] if "y_m" in res else res["y"]
+        ax.plot(t, y_k, ".", color=color, alpha=0.5)
+    ax.step(t, first["r"], ":", where="post", color="k", label="Setpoint")
+    ax.set_ylabel("Outlet temp.")
+    ax.grid(True)
+    ax.legend(fontsize="small")
+    ax.set_title("Outputs" if title is None else f"Outputs, {title}")
+
+    ax = axes[1]
+    for i, (label, res) in enumerate(results.items()):
+        ax.step(
+            t, res["u"], where="post", color=f"C{i}", alpha=0.8, label=label
+        )
+    ax.set_ylabel("Fuel")
+    ax.grid(True)
+    ax.legend(fontsize="small")
+    ax.set_title("Manipulated input")
+
+    ax = axes[2]
+    ax.step(t, first["d"], where="post", color="C0", label="Inlet temp., $d$")
+    ax.set_xlabel("Time interval")
+    ax.set_ylabel("Inlet temp.")
+    ax.grid(True)
+    ax.legend(fontsize="small")
+    ax.set_title("Disturbance input")
+
+    return fig, axes
