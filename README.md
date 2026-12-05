@@ -70,6 +70,17 @@ to DMC.
   disturbance model, and an intermediate measurement), then repeated
   with measurement noise.
 
+![Replication of Froisy's Fig. 4](images/froisy_fig4_replication.svg)
+
+*Replication of Froisy's Fig. 4: response to a unit step disturbance at
+the process input, with the same controller tuning in each case. DMC's
+output bias update (1) only sees the disturbance when it reaches the
+controlled output y₂, after the dead time, and then corrects slowly,
+because it doesn't update the model's internal state. An input
+disturbance model with a Kalman filter (2) estimates the disturbance
+and rejects it faster. Measuring the intermediate output y₁ as well (3)
+detects it almost immediately.*
+
 ## Code
 
 The modules in [src/](src/):
@@ -85,7 +96,7 @@ The modules in [src/](src/):
 
 ## Installation
 
-```
+```bash
 python -m venv .venv
 source .venv/bin/activate
 pip install -e ".[dev]"
