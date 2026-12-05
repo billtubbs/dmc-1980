@@ -12,9 +12,10 @@ The aims are:
 1. To implement DMC as described in the 1980 paper (unconstrained, with
    the paper's move suppression) and reproduce the furnace example
    (Fig. 5).
-2. To replicate Froisy's disturbance rejection example (section 5.1,
-   Figs. 3 and 4), which compares output bias updating with disturbance
-   models and state estimation, and to extend it with measurement noise.
+2. To replicate the disturbance rejection example of Froisy (2006,
+   section 5.1, Figs. 3 and 4), which compares output bias updating with
+   disturbance models and state estimation, and to extend it with
+   measurement noise.
 3. To compare DMC with Global Predictive Control (GlobPC), using the
    [pyglobpc](https://github.com/billtubbs/pyglobpc) package, which
    reproduces DMC as a special case and also allows other disturbance
