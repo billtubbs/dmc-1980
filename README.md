@@ -48,7 +48,14 @@ between the measured and predicted output, held constant over the
 prediction horizon. This *output bias update* is simple and gives
 offset-free control, but it can't correct the internal state of the
 process model, and it passes measurement noise straight to the control
-action.
+action. Both problems can be addressed with a model of how the
+disturbances enter the process, added to the process model, and a state
+estimator such as a Kalman filter. The estimator uses each new
+measurement to correct the internal states of the model, not just the
+predicted outputs, and its tuning sets the trade-off between a fast
+response to disturbances and sensitivity to measurement noise.
+State-space models are the natural form for this, and this is the
+approach Froisy describes.
 
 ## Notebooks
 
